@@ -6,47 +6,54 @@ import Foundation
 @MainActor
 struct AuthManagerTests {
 
-    @Test("AuthManager initializes with the provided authenticated user")
-    func testInitializationWithAuthenticatedUser() async throws {
-        // Given
-        let uid = UUID().uuidString
-        let name = UUID().uuidString
-        let email = "\(UUID().uuidString)@example.com"
-        
-        let mockUser = UserAuthInfo(uid: uid, email: email, displayName: name)
-        let authService = MockAuthService(user: mockUser)
+    // MARK: - Initialization
 
-        // When
+    @Test("existingSignedIn: AuthManager initializes with authenticated user")
+    func testInitializationExistingSignedIn() async throws {
+        let authService = MockAuthService(scenario: .existingSignedIn)
         let authManager = AuthManager(service: authService)
-
-        // Then
-        #expect(authManager.auth?.uid == uid)
+        #expect(authManager.auth != nil)
+        #expect(authManager.auth?.isAnonymous == false)
     }
 
-    @Test("AuthManager initializes with nil auth if no user is authenticated")
-    func testInitializationWithNoAuthenticatedUser() async throws {
-        // Given
-        let authService = MockAuthService()
-
-        // When
+    @Test("existingSignedOut: AuthManager initializes with nil auth")
+    func testInitializationExistingSignedOut() async throws {
+        let authService = MockAuthService(scenario: .existingSignedOut)
         let authManager = AuthManager(service: authService)
-
-        // Then
         #expect(authManager.auth == nil)
     }
 
-    @Test("AuthManager signs in successfully and logs events")
-    func testSignInSuccess() async throws {
-        // Given
-        
-        let authService = MockAuthService()
+    @Test("newAnonymous: AuthManager initializes with nil auth")
+    func testInitializationNewAnonymous() async throws {
+        let authService = MockAuthService(scenario: .newAnonymous)
+        let authManager = AuthManager(service: authService)
+        #expect(authManager.auth == nil)
+    }
+
+    // MARK: - Sign In
+
+    @Test("existingSignedOut: AuthManager signs in as existing non-anonymous user")
+    func testSignInExistingSignedOut() async throws {
+        let authService = MockAuthService(scenario: .existingSignedOut)
         let authManager = AuthManager(service: authService)
 
-        // When
+        let result = try await authManager.signIn(option: .apple)
+
+        #expect(result.isNewUser == false)
+        #expect(result.user.isAnonymous == false)
+        #expect(authManager.auth != nil)
+    }
+
+    @Test("newAnonymous: AuthManager signs in as new anonymous user")
+    func testSignInNewAnonymous() async throws {
+        let authService = MockAuthService(scenario: .newAnonymous)
+        let authManager = AuthManager(service: authService)
+
         let result = try await authManager.signIn(option: .anonymous)
 
-        // Then
-        #expect(result.user.uid != nil)
+        #expect(result.isNewUser == true)
+        #expect(result.user.isAnonymous == true)
+        #expect(authManager.auth != nil)
     }
 
     @Test("AuthManager handles sign-in failure and logs the error")
@@ -54,29 +61,27 @@ struct AuthManagerTests {
         // Fixme: mock isn't testable?
     }
 
-    @Test("AuthManager signs out successfully and logs events")
+    // MARK: - Sign Out
+
+    @Test("AuthManager signs out successfully")
     func testSignOut() async throws {
-        // Given
-        let authService = MockAuthService(user: UserAuthInfo.mock)
+        let authService = MockAuthService(scenario: .existingSignedIn)
         let authManager = AuthManager(service: authService)
 
-        // When
         try authManager.signOut()
 
-        // Then
         #expect(authManager.auth == nil)
     }
 
-    @Test("AuthManager deletes account successfully and logs events")
+    // MARK: - Delete Account
+
+    @Test("AuthManager deletes account successfully")
     func testDeleteAccount() async throws {
-        // Given
-        let authService = MockAuthService(user: UserAuthInfo.mock)
+        let authService = MockAuthService(scenario: .existingSignedIn)
         let authManager = AuthManager(service: authService)
 
-        // When
         try await authManager.deleteAccount()
 
-        // Then
         #expect(authManager.auth == nil)
     }
 }

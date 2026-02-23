@@ -4,14 +4,28 @@
 //
 //  Created by Nick Sarno on 9/28/24.
 //
+
 import SwiftUI
+
+public enum MockScenario {
+    case newAnonymous
+    case existingSignedOut
+    case existingSignedIn
+}
 
 @MainActor
 public class MockAuthService: AuthService {
     @Published private(set) var currentUser: UserAuthInfo?
+    private let scenario: MockScenario
 
-    public init(user: UserAuthInfo? = nil) {
-        self.currentUser = user
+    public init(scenario: MockScenario = .existingSignedOut) {
+        self.scenario = scenario
+        switch scenario {
+        case .newAnonymous, .existingSignedOut:
+            self.currentUser = nil
+        case .existingSignedIn:
+            self.currentUser = UserAuthInfo.mock(isAnonymous: false)
+        }
     }
 
     public func getAuthenticatedUser() -> UserAuthInfo? {
@@ -42,8 +56,12 @@ public class MockAuthService: AuthService {
     }
 
     public func signIn(option: SignInOption) async throws -> (user: UserAuthInfo, isNewUser: Bool) {
-        switch option {
-        case .apple, .google, .anonymous:
+        switch scenario {
+        case .newAnonymous:
+            let user = UserAuthInfo.mock(isAnonymous: true)
+            currentUser = user
+            return (user, true)
+        case .existingSignedOut, .existingSignedIn:
             let user = UserAuthInfo.mock(isAnonymous: false)
             currentUser = user
             return (user, false)
