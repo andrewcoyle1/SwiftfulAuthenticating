@@ -27,7 +27,10 @@ let package = Package(
             name: "SwiftfulAuthenticating"
         ),
         .target(
-            name: "SwiftfulAuthUI"
+            name: "SwiftfulAuthUI",
+            resources: [
+                .process("Resources")
+            ]
         ),
         .testTarget(
             name: "SwiftfulAuthenticatingTests",
